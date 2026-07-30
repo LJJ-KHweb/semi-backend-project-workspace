@@ -3,6 +3,8 @@ package com.tri.evre.admin.controller;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.tri.evre.admin.model.dto.MailDto;
 import com.tri.evre.admin.model.service.AdminService;
 import com.tri.evre.admin.model.vo.AdminPage;
 import com.tri.evre.answer.model.dto.InsertAnswerDto;
@@ -42,6 +45,8 @@ import com.tri.evre.station.model.dto.StationSearchRequest;
 import com.tri.evre.user.model.dto.AllUserResponseDto;
 import com.tri.evre.user.model.dto.UserRoleRequestDto;
 
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -54,6 +59,27 @@ public class AdminController {
 
 	private final AdminService adminService;
 	private final RequireService requireService;
+	private final JavaMailSender sender;
+	
+	@PostMapping("mail")
+	public ResponseEntity<ApiResponse<Void>> sendMail(@RequestBody MailDto mail){
+		MimeMessage message = sender.createMimeMessage();
+		try {
+			MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
+			helper.setSubject(mail.getTitle());
+			helper.setText(mail.getContent(),true);
+			helper.setFrom(mail.getSender());
+			String to = mail.getReceiver();
+			helper.setTo(to);
+			sender.send(message);
+		} catch (MessagingException e) {
+			e.printStackTrace();
+		}
+		
+		return ResponseEntity.status(CustomHttpStatus.CREATE_SUCCESS.getCode()).body(ApiResponse.success("메일 보내기 성공해버렸다", null));
+	}
+	
+	
 
 	@GetMapping("/boards")
 	public ResponseEntity<ApiResponse<BoardListResponse>> findAll(@RequestParam(name = "page", defaultValue = "1") int page,

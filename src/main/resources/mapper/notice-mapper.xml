@@ -54,7 +54,7 @@
 				  N.STATUS = 'Y'
 		   ORDER
 			  BY
-			   	  N.CREATE_DATE DESC
+			   	  N.NOTICE_NO DESC
 	     OFFSET #{offset} ROWS FETCH NEXT #{size} ROWS ONLY
 	</select>
 	
@@ -70,7 +70,7 @@
 			  	  N.USER_ID = U.USER_ID
 		   ORDER
 			  BY
-			   	  N.CREATE_DATE DESC
+			   	  N.NOTICE_NO DESC
 	     OFFSET #{offset} ROWS FETCH NEXT #{size} ROWS ONLY
 	</select>
 	

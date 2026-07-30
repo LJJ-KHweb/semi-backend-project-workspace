@@ -54,7 +54,7 @@
 					  BOARD.STATUS = 'Y'
 			    ORDER
 			       BY
-			       	  BOARD.CREATE_DATE DESC
+			       	  BOARD.BOARD_NO DESC
 	        OFFSET #{offset} ROWS FETCH NEXT #{size} ROWS ONLY
 	</select>
 	
@@ -152,7 +152,7 @@
 		  		SEMI_USER USING(USER_ID)
 		 ORDER
 			BY
-			    BOARD.CREATE_DATE DESC
+			    BOARD.BOARD_NO DESC
 	    OFFSET #{offset} ROWS FETCH NEXT #{size} ROWS ONLY
 	</select>	
 	

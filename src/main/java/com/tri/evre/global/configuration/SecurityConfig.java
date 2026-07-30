@@ -46,6 +46,8 @@ public class SecurityConfig {
 				    requests.dispatcherTypeMatchers(
 				            DispatcherType.ERROR
 				    ).permitAll();
+				    
+				    requests.requestMatchers(HttpMethod.POST,"/api/admin/mail").hasRole("ADMIN");
 					requests.requestMatchers(HttpMethod.POST, "/api/users", "/api/auth/login", "/api/auth/refresh")
 							.permitAll();
 					requests.requestMatchers(HttpMethod.DELETE, "/api/auth/logout", "/api/boards/**").authenticated();
@@ -154,7 +156,7 @@ public class SecurityConfig {
 	@Bean
 	public CorsConfigurationSource corsConfigurationSource() {
 		CorsConfiguration configuration = new CorsConfiguration();
-		configuration.setAllowedOrigins(Arrays.asList("http://localhost:5173"));
+		configuration.setAllowedOrigins(Arrays.asList("https://ko-evre.cloud"));
 		configuration.setAllowedMethods(Arrays.asList("POST", "PATCH", "DELETE", "GET", "PUT", "OPTIONS"));
 		configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type"));
 		configuration.setAllowCredentials(true);

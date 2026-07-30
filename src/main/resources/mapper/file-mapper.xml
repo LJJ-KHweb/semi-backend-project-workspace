@@ -70,6 +70,17 @@
 		 		BOARD_NO = #{boardNo}
 	</select>
 	
+	<select id="findByDeleteNo">
+		SELECT
+				FILE_PATH
+		  FROM
+		  		BOARD_FILE
+		 WHERE
+		 		FILE_ORDER = #{order}
+		   AND
+		   		BOARD_NO = #{boardNo}
+	</select>
+	
 	<!--===============================================-->
 	<!--================= 공지사항 ======================-->
 	<!--===============================================-->
@@ -141,6 +152,17 @@
 		 		NOTICE_NO = #{noticeNo}
 	</delete>
 	
+	<select id="findByNoticeDeleteNo">
+		SELECT
+				FILE_PATH
+		  FROM
+		  		NOTICE_FILE
+		 WHERE
+		 		FILE_ORDER = #{order}
+		   AND
+		   		NOTICE_NO = #{noticeNo}
+	</select>
+	
 	<!--===============================================-->
 	<!--================= 문의사항 ======================-->
 	<!--===============================================-->
@@ -170,8 +192,15 @@
 		 		REQUIRE_NO = #{requireNo}
  	</select>
 	
-	
-	
+
+	<select id="findByProductImage">
+		SELECT
+				IMAGE
+		  FROM
+		  		INVENTORY
+		 WHERE
+		 		PRODUCT_NO = #{productNo}
+	</select>
 	
 	
 	

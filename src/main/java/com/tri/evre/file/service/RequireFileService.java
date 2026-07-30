@@ -64,7 +64,7 @@ public class RequireFileService implements FileManagementService {
 		
 		int count = 1;
 		for(MultipartFile file : files) {
-			if(count >5) {
+			if(count > 5) {
 				throw new BoardFileCreateException("파일이 너무 많습니다.");
 			}
 			String filePath = fileStorageService.store(file);
