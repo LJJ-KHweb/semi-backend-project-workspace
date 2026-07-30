@@ -51,7 +51,7 @@
 					 USER_ID = #{userId}
 			    ORDER
 			       BY
-			       	  CREATE_DATE DESC
+			       	  REQUIRE_NO DESC
 	        OFFSET #{pageInfo.offset} ROWS FETCH NEXT #{pageInfo.size} ROWS ONLY
 	</select>
 	
@@ -77,7 +77,7 @@
 				      REQUIRE
 			    ORDER
 			       BY
-			       	  CREATE_DATE DESC
+			       	  REQUIRE_NO DESC
 	        OFFSET #{offset} ROWS FETCH NEXT #{size} ROWS ONLY
 	</select>
 	

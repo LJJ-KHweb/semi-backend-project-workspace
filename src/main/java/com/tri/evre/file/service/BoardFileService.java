@@ -1,7 +1,10 @@
 package com.tri.evre.file.service;
 
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -13,6 +16,8 @@ import com.tri.evre.global.exception.board.file.BoardFileCreateException;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 
 @Slf4j
 @Service
@@ -21,7 +26,13 @@ public class BoardFileService implements FileManagementService {
 
 	private final FileStorageService fileStorageService;
 	private final FileMapper fileMapper;
-
+	private final S3Client s3Client;
+	@Value("${cloud.s3.bucket}")
+	private String bucketName;
+	@Value("${cloud.region.static}")
+	private String region;
+	
+	
 	@Override
 	@Transactional
 	public void saveFile(List<MultipartFile> files, Long boardNo) {
@@ -73,7 +84,20 @@ public class BoardFileService implements FileManagementService {
 	public void updateFile(List<MultipartFile> files, List<Integer> deleteOrder, Long boardNo) {
 		// 앞단에서 삭제한 파일 DB에서 삭제
 		if (deleteOrder != null && !deleteOrder.isEmpty()) {
-			for(Integer order : deleteOrder) {
+			for(Integer order : deleteOrder) {		
+				try {
+					URL url = new URL(fileMapper.findByDeleteNo(boardNo, order));
+					String path = url.getPath();
+					String key = path.substring(1);
+					DeleteObjectRequest request = DeleteObjectRequest.builder()
+																		.bucket(bucketName)
+																		.key(key)
+																		.build();
+					s3Client.deleteObject(request);
+				} catch (MalformedURLException e) {
+					e.printStackTrace();
+				}
+				
 				fileMapper.deleteBoardFile(boardNo, order);
 			}
 		}

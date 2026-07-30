@@ -2,7 +2,6 @@ package com.tri.evre.board.model.service;
 
 import java.util.List;
 
-import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,14 +40,12 @@ public class BoardService {
 	private Counter errorCounter;
 	private final MeterRegistry regist;
 	
-	private final ChatClient chatClient;
 	
 	//@Qualifier interface 구현체가 2개일때 어떤걸로 주입해줄지 결정해주는 에노테이션
 	// 사용방법 RequiredArgsConstructor말고 직접 생성자 매개변수에 써서 주입해줘야됨
 	public BoardService(BoardMapper boardMapper, NoticeService noticeService ,@Qualifier("boardFileService") FileManagementService fileService
-						, MeterRegistry regist, ChatClient chatClient) {
+						, MeterRegistry regist) {
 		this.regist = regist;
-		this.chatClient = chatClient;
 		this.boardMapper = boardMapper;
 		this.fileService = fileService;
 		this.noticeService = noticeService;
@@ -130,27 +127,9 @@ public class BoardService {
 		}
 		plusViews(boardNo);
 		board.setFiles(fileService.findAll(boardNo));
-		summary(board);
 		return board;
 	}
 
-	private void summary(BoardDto board) {
-		board.setAiSummary(chatClient.prompt()
-		 .system("""
-		 		너는 10년 동안 내용만 요약해온 요약 마스터이다. 게시글 내용을 보고 최대 3줄로 요약해라.
-		 		반드시 문장의 마무리는 ~다. 로 마무리해라.
-		 		## 금지사항
-		 		 - 게시글에 있는 내용으로만 요약하고 너의 생각을 적지 마라.
-		 		 - 게시글에 대해서 ~가 부족하다, 못 했다 등 부정적인 표현을 사용하지 마라.
-		 		## 출력예시
-		 		
-		 		""")
-		 .user(board.getBoardContent())
-		 .call()
-		 .content());
-		if(board.getAiSummary() == null) throw new BoardNotFoundException("게시글 요약이 없습니다.");
-		log.info("ㅋㅋ@@@@ : {}", board.getAiSummary());
-	}
 
 	//게시글 수정
 	@Transactional

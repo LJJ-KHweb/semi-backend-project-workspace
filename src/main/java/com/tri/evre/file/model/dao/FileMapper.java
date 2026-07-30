@@ -30,6 +30,8 @@ public interface FileMapper {
 
 	// 일반 게시판 한 게시글의 파일의 총 갯수
 	Integer findBoardFileCounts(Long boardNo);
+	
+	String findByDeleteNo(@Param(value="boardNo")Long boardNo, @Param(value="order")int order);
 
 	//=====================공지사항============================//
 	
@@ -69,6 +71,10 @@ public interface FileMapper {
 
 	//공지사항 삭제시 해당 개시글의 파일 다날려야됨
 	int deleteRequireFile(Long requireNo);
+
+	String findByNoticeDeleteNo(Long noticeNo, Integer order);
+
+	String findByProductImage(Long productNo);
 
 	
 	

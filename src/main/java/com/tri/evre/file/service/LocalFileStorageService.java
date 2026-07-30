@@ -1,32 +1,35 @@
 package com.tri.evre.file.service;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import software.amazon.awssdk.awscore.exception.AwsServiceException;
+import software.amazon.awssdk.core.exception.SdkClientException;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 @Slf4j
+@RequiredArgsConstructor
 @Service
 public class LocalFileStorageService implements FileStorageService {
-	
-	private final Path fileLocation;
-	
-	public LocalFileStorageService() {
-		this.fileLocation = Paths.get("uploads").toAbsolutePath().normalize();
-	}
+
+	private final S3Client s3Client;
+	@Value("${cloud.s3.bucket}")
+	private String bucketName;
+	@Value("${cloud.region.static}")
+	private String region;
 
 	@Override
 	public String store(MultipartFile file) {
-		// 이름 바꾸기 생략
 		String originalFileName = file.getOriginalFilename();
 
 		// 원본 파일 확장자 뽑기
@@ -40,16 +43,18 @@ public class LocalFileStorageService implements FileStorageService {
 
 		String changeName = "EVRE_" + currentTime + "_" + randNum + ext;
 
-		Path targetLocation = this.fileLocation.resolve(changeName);
+		
+		String fileName = UUID.randomUUID() + "_" + changeName;
 
+		PutObjectRequest request = PutObjectRequest.builder().bucket(bucketName).key(fileName)
+				.contentType(file.getContentType()).build();
 		try {
-
-			Files.copy(file.getInputStream(), targetLocation, StandardCopyOption.REPLACE_EXISTING);
-			return "http://localhost/uploads/" + changeName;
-			/* "http://192.168.51.4/uploads/" + changeName; */
-		} catch (IOException e) {
-			throw new RuntimeException("이상한 파일입니다.");
+			s3Client.putObject(request, RequestBody.fromInputStream(file.getInputStream(), file.getSize()));
+		} catch (AwsServiceException | SdkClientException | IOException e) {
+			e.printStackTrace();
 		}
+		return "https://" + bucketName + ".s3." + region + ".amazonaws.com/" + fileName;
+
 	}
 
 }

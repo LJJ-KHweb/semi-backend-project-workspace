@@ -1,8 +1,11 @@
 package com.tri.evre.admin.model.service;
 
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -62,6 +65,8 @@ import com.tri.evre.user.model.dto.UserRoleRequestDto;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 
 @Slf4j
 @Service
@@ -87,6 +92,12 @@ public class AdminService {
 
 	// 07/09
 	private final FileMapper fileMapper;
+	
+	private final S3Client s3Client;
+	@Value("${cloud.s3.bucket}")
+	private String bucketName;
+	@Value("${cloud.region.static}")
+	private String region;
 
 	@Transactional(readOnly = true)
 	public BoardListResponse findAll(PageInfo pageInfo) {
@@ -200,6 +211,26 @@ public class AdminService {
 		String filePath = (file != null && !file.isEmpty()) ? fileService.store(file) : null;
 
 		boolean isInventoryUpdate = product.getAmount() != null || filePath != null;
+		
+		if(isInventoryUpdate) {
+			String rawImage = fileMapper.findByProductImage(productNo);
+			if(rawImage != null && !rawImage.isEmpty()) {
+			
+				try {
+					URL url = new URL(rawImage);
+					String path = url.getPath();
+					String key = path.substring(1);
+					DeleteObjectRequest request = DeleteObjectRequest.builder()
+							.bucket(bucketName)
+							.key(key)
+							.build();
+					s3Client.deleteObject(request);
+				} catch (MalformedURLException e) {
+					// TODO Auto-generated catch block
+					e.printStackTrace();
+				}
+			}
+		}
 
 		if (isInventoryUpdate) {
 			result = productMapper.updateInventory(productNo, product.getAmount(), filePath);

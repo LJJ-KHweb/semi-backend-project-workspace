@@ -1,14 +1,7 @@
 package com.tri.evre.admin.controller;
 
-import java.sql.Connection;
-import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-import javax.sql.DataSource;
-
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -25,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.tri.evre.admin.model.dto.MailDto;
 import com.tri.evre.admin.model.service.AdminService;
 import com.tri.evre.admin.model.vo.AdminPage;
 import com.tri.evre.answer.model.dto.InsertAnswerDto;
@@ -39,7 +33,6 @@ import com.tri.evre.global.api.model.vo.ApiResponse;
 import com.tri.evre.global.api.model.vo.CustomHttpStatus;
 import com.tri.evre.global.auth.model.vo.CustomUserDetails;
 import com.tri.evre.global.exception.product.MissingInventoryFieldException;
-import com.tri.evre.mail.model.dto.MailDto;
 import com.tri.evre.product.model.dto.ProductDto;
 import com.tri.evre.product.model.dto.UpdateProductDto;
 import com.tri.evre.require.model.service.RequireService;
@@ -52,8 +45,6 @@ import com.tri.evre.station.model.dto.StationSearchRequest;
 import com.tri.evre.user.model.dto.AllUserResponseDto;
 import com.tri.evre.user.model.dto.UserRoleRequestDto;
 
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.validation.Valid;
@@ -70,6 +61,26 @@ public class AdminController {
 	private final RequireService requireService;
 	private final JavaMailSender sender;
 	
+	@PostMapping("mail")
+	public ResponseEntity<ApiResponse<Void>> sendMail(@RequestBody MailDto mail){
+		MimeMessage message = sender.createMimeMessage();
+		try {
+			MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
+			helper.setSubject(mail.getTitle());
+			helper.setText(mail.getContent(),true);
+			helper.setFrom(mail.getSender());
+			String to = mail.getReceiver();
+			helper.setTo(to);
+			sender.send(message);
+		} catch (MessagingException e) {
+			e.printStackTrace();
+		}
+		
+		return ResponseEntity.status(CustomHttpStatus.CREATE_SUCCESS.getCode()).body(ApiResponse.success("메일 보내기 성공해버렸다", null));
+	}
+
+
+
 	@GetMapping("/boards")
 	public ResponseEntity<ApiResponse<BoardListResponse>> findAll(@RequestParam(name = "page", defaultValue = "1") int page,
 												@RequestParam(name = "size", defaultValue = "3") int size) {
@@ -249,21 +260,6 @@ public class AdminController {
 	}	
 	
 
-	@PostMapping("/users/mail")
-	public ResponseEntity<ApiResponse<Void>> sendEmail(@RequestBody MailDto req) {
-		MimeMessage message = sender.createMimeMessage();
-	    try {
-	        MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
-	        helper.setSubject(req.getSubject());
-	        helper.setText(req.getContent(), true);
-	        helper.setTo(req.getTo().toArray(new String[0]));
-	        sender.send(message);
-	    } catch (MessagingException e) {
-	        e.printStackTrace();
-	    }
-		return ResponseEntity.status(CustomHttpStatus.CREATE_SUCCESS.getCode())
-				.body(ApiResponse.success("메일 전송 성공", null));
-	}
 	
 	
 	//------07/03---심영도 - 충전소 전체 조회
