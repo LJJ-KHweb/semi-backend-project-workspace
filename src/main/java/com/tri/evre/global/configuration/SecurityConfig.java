@@ -120,15 +120,16 @@ public class SecurityConfig {
 
 					requests.requestMatchers(HttpMethod.GET, "/api/ranks/ranking").permitAll();
 
-					requests.requestMatchers(HttpMethod.GET, "/api/notices").permitAll();
+					requests.requestMatchers("/actuator/prometheus").permitAll();
+					requests.requestMatchers(HttpMethod.GET, "/api/notices", "/actuator/**").permitAll();
 					requests.requestMatchers(HttpMethod.GET, "/api/notices/**").permitAll();
-
 					requests.requestMatchers(HttpMethod.POST, "/api/users/drivingHistory").authenticated();
 					requests.requestMatchers(HttpMethod.GET, "/api/admin/users/**").hasRole("ADMIN");
 					requests.requestMatchers(HttpMethod.PATCH, "/api/admin/users").hasRole("ADMIN");
 					
+					requests.requestMatchers(HttpMethod.POST, "/api/admin/users/mail").hasRole("ADMIN");
 					
-					
+					requests.requestMatchers(HttpMethod.GET, "/api/health").permitAll();
 					
 					
 					// url이 잘못되었을 때 예외를 터트리기 위해 globalExceptionHandler까지 가야해서

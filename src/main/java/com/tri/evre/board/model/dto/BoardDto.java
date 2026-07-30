@@ -32,4 +32,5 @@ public class BoardDto {
 	private List<FileDto> files;
 	private Date createDate;
 	private Long views;
+	private String aiSummary;
 }

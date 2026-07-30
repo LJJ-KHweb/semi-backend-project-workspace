@@ -25,6 +25,8 @@ import com.tri.evre.global.exception.board.BoardUpdateForbiddenException;
 import com.tri.evre.notice.model.dto.NoticeDto;
 import com.tri.evre.notice.model.service.NoticeService;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -35,13 +37,20 @@ public class BoardService {
 	private final FileManagementService fileService;
 	private final NoticeService noticeService;
 	
+	private Counter errorCounter;
+	private final MeterRegistry regist;
+	
+	
 	//@Qualifier interface 구현체가 2개일때 어떤걸로 주입해줄지 결정해주는 에노테이션
 	// 사용방법 RequiredArgsConstructor말고 직접 생성자 매개변수에 써서 주입해줘야됨
-	public BoardService(BoardMapper boardMapper, NoticeService noticeService ,@Qualifier("boardFileService") FileManagementService fileService) {
-		super();
+	public BoardService(BoardMapper boardMapper, NoticeService noticeService ,@Qualifier("boardFileService") FileManagementService fileService
+						, MeterRegistry regist) {
+		this.regist = regist;
 		this.boardMapper = boardMapper;
 		this.fileService = fileService;
 		this.noticeService = noticeService;
+		
+		this.errorCounter = null;
 	}
 	
 	// 게시글 작성
@@ -57,6 +66,11 @@ public class BoardService {
 		int result = boardMapper.save(boardEntity);
 
 		if (result < 1) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "board.save")
+					.description("게시글 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardCreateException("게시글 등록 실패");
 		}
 		
@@ -76,6 +90,11 @@ public class BoardService {
 	public BoardListResponse findAll(PageInfo pageInfo) {
 		List<BoardDto> boards = boardMapper.findAll(pageInfo);	
 		if (boards.isEmpty()) {
+			errorCounter = Counter.builder("board_error_total")
+				.tag("type", "board.findAll")
+				.description("게시글 예외 횟수")
+				.register(regist);
+			errorCounter.increment();
 			throw new BoardNotFoundException("조회 결과가 없습니다.");
 		}
 		pageInfo.setBoardCounts(boardMapper.findBoardsCount());
@@ -88,12 +107,22 @@ public class BoardService {
 								.build();
 	}
 
+	@Transactional(readOnly = true)
+	public int findBoardCount() {
+		return boardMapper.findBoardsCount();
+	}
+	
 	
 	//게시글 상세 조회
 	@Transactional(readOnly = true)
 	public BoardDto findByBoardNo(Long boardNo) {
 		BoardDto board = boardMapper.findByBoardNo(boardNo);
 		if (board == null) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "board.detail")
+					.description("게시글 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardNotFoundException("조회 결과가 없습니다.");
 		}
 		plusViews(boardNo);
@@ -101,7 +130,6 @@ public class BoardService {
 		return board;
 	}
 
-	
 
 	//게시글 수정
 	@Transactional
@@ -115,11 +143,21 @@ public class BoardService {
 		
 		int result = boardMapper.checkUser(boardEntity.getUserId());
 		if (result < 1) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "board.update.auth")
+					.description("게시글 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardUpdateForbiddenException("게시글 수정은 작성자 또는 관리자만 할 수 있습니다.");
 		}
 		
 		result = boardMapper.update(boardEntity);
 		if (result < 1) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "board.update")
+					.description("게시글 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardUpdateException("게시글 수정 실패");
 		}
 		fileService.updateFile(files, board.getDeleteOrder(), boardEntity.getBoardNo());
@@ -135,11 +173,21 @@ public class BoardService {
 		
 		int result = boardMapper.checkUser(board.getUserId());
 		if(result < 1) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "board.delete.auth")
+					.description("게시글 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardDeleteForbiddenException("게시글 삭제는 작성자 또는 관리자만 할 수 있습니다.");
 		}
 		
 		result = boardMapper.delete(board);
 		if(result < 1) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "board.delete")
+					.description("게시글 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardDeleteException("게시글 삭제 실패");
 		}
 	}
@@ -150,6 +198,11 @@ public class BoardService {
 	private void plusViews(Long boardNo) {
 		int result = boardMapper.plusViews(boardNo);
 		if(result < 1) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "board.plusViews")
+					.description("게시글 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardUpdateException("조회수 증가에 실패했습니다.");
 		}
 	}
@@ -157,6 +210,11 @@ public class BoardService {
 	//해당 번호의 게시글의 존재 여부를 확인하는 메소드 
 	private void validateNoticeExists(Long boardNo) {
 		if(boardMapper.existsByBoardNo(boardNo) != 1) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "board.validateNoticeExists")
+					.description("게시글 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardReadException("해당 번호의 공지사항이 존재하지 않습니다.");
 		}
 	}

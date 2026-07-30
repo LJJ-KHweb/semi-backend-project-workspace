@@ -78,8 +78,8 @@ public class AdminController {
 		
 		return ResponseEntity.status(CustomHttpStatus.CREATE_SUCCESS.getCode()).body(ApiResponse.success("메일 보내기 성공해버렸다", null));
 	}
-	
-	
+
+
 
 	@GetMapping("/boards")
 	public ResponseEntity<ApiResponse<BoardListResponse>> findAll(@RequestParam(name = "page", defaultValue = "1") int page,
@@ -262,7 +262,6 @@ public class AdminController {
 
 	
 	
-	
 	//------07/03---심영도 - 충전소 전체 조회
 		@GetMapping("/chargeStations")
 		public ResponseEntity<ApiResponse<StationSearchRequest>> findAllStations(@RequestParam(name="page", defaultValue = "1") int page
@@ -346,4 +345,5 @@ public class AdminController {
 			return ResponseEntity.status(CustomHttpStatus.DELETE_SUCCESS.getCode())
 					.body(ApiResponse.success("충전기 삭제에 성공했습니다.", null));
 		}
+		
 }
