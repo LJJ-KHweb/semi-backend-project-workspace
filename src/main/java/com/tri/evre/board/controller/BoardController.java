@@ -2,6 +2,8 @@ package com.tri.evre.board.controller;
 
 import java.util.List;
 
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -23,23 +25,43 @@ import com.tri.evre.global.api.model.vo.ApiResponse;
 import com.tri.evre.global.api.model.vo.CustomHttpStatus;
 import com.tri.evre.global.auth.model.vo.CustomUserDetails;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @RestController
-@RequiredArgsConstructor
 @RequestMapping("/api/boards")
 public class BoardController {
 	
-	private final BoardService boardService;
+	private BoardService boardService;
+	
+	private final Counter viewCounter;
+	private final MeterRegistry regist;
+	
+	@Autowired
+	public BoardController(MeterRegistry regist, BoardService boardService) {
+		this.regist = regist;
+		this.boardService = boardService;
+		this.viewCounter = Counter.builder("board_view_total")
+				.tag("type", "board")
+				.description("게시글 조회 횟수")
+				.register(regist);
+		
+		
+		Gauge.builder("board_count_current", boardService, service -> service.findBoardCount())
+		 	 .description("현재 게시글 수")
+		 	 .register(regist);
+	}
 	
 	//게시글 작성
 	@PostMapping
 	public ResponseEntity<ApiResponse<Void>> save(@ModelAttribute @Valid BoardDto board, 
 												@RequestParam(name="file", required= false) List<MultipartFile> files, 
 												@AuthenticationPrincipal CustomUserDetails user){
-		
 		boardService.save(board,files,user);
 		return ResponseEntity.status(CustomHttpStatus.CREATE_SUCCESS.getCode()).body(ApiResponse.created("게시글 등록에 성공했습니다.", null));
 	}
@@ -49,13 +71,21 @@ public class BoardController {
 	public ResponseEntity<ApiResponse<BoardListResponse>> findAll(@RequestParam(name="page",defaultValue = "1") int page,
 			 													@RequestParam(name="size") int size){
 		BoardListResponse boardsResponse = boardService.findAll(new PageInfo(page,size));
-		return ResponseEntity.status(CustomHttpStatus.SELECT_SUCCESS.getCode()).body(ApiResponse.success("게시글 목록 조회에 성공했습니다.", boardsResponse));
+		Timer.Sample sample = Timer.start(regist);
+		try {
+			viewCounter.increment();
+			return ResponseEntity.status(CustomHttpStatus.SELECT_SUCCESS.getCode()).body(ApiResponse.success("게시글 목록 조회에 성공했습니다.", boardsResponse));
+		} finally {
+			sample.stop(regist.timer("board_list_duration"));
+		}
 	}
 	
 	// 게시글 상세조회
 	@GetMapping("/{boardNo}")
 	public ResponseEntity<ApiResponse<BoardDto>> findByBoardNo(@PathVariable(name="boardNo") Long boardNo){
 		BoardDto board = boardService.findByBoardNo(boardNo);
+		viewCounter.increment();
+		log.info("ㅋㅋ@@@@ : {}", board.getAiSummary());
 		return ResponseEntity.status(CustomHttpStatus.SELECT_SUCCESS.getCode()).body(ApiResponse.success("게시글 상세 조회에 성공했습니다.", board));
 	}
 	
