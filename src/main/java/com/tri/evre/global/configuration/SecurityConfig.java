@@ -120,7 +120,7 @@ public class SecurityConfig {
 
 					requests.requestMatchers(HttpMethod.GET, "/api/ranks/ranking").permitAll();
 
-					requests.requestMatchers("/actuator/prometheus").permitAll();
+					requests.requestMatchers("/actuator/prometheus", "/grafana").permitAll();
 					requests.requestMatchers(HttpMethod.GET, "/api/notices", "/actuator/**").permitAll();
 					requests.requestMatchers(HttpMethod.GET, "/api/notices/**").permitAll();
 					requests.requestMatchers(HttpMethod.POST, "/api/users/drivingHistory").authenticated();
@@ -157,7 +157,7 @@ public class SecurityConfig {
 	@Bean
 	public CorsConfigurationSource corsConfigurationSource() {
 		CorsConfiguration configuration = new CorsConfiguration();
-		configuration.setAllowedOrigins(Arrays.asList("https://ko-evre.cloud"));
+		configuration.setAllowedOrigins(Arrays.asList("https://ko-evre.cloud", "https://ko-evre.cloud:3000", "https://ko-evre.cloud:9090"));
 		configuration.setAllowedMethods(Arrays.asList("POST", "PATCH", "DELETE", "GET", "PUT", "OPTIONS"));
 		configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type"));
 		configuration.setAllowCredentials(true);
