@@ -2,6 +2,7 @@ package com.tri.evre.notice.controller;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -23,16 +24,36 @@ import com.tri.evre.notice.model.dto.NoticeDto;
 import com.tri.evre.notice.model.dto.NoticeListResponse;
 import com.tri.evre.notice.model.service.NoticeService;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 @RestController
 @RequestMapping("/api/notices")
-@RequiredArgsConstructor
 public class NoticeController {
 
-	private final NoticeService noticeService;
+	private NoticeService noticeService;
+	
+	private final Counter viewCounter;
+	private final MeterRegistry regist;
+	
+	@Autowired
+	public NoticeController(MeterRegistry regist, NoticeService noticeService) {
+		this.regist = regist;
+		this.noticeService = noticeService;
+		this.viewCounter = Counter.builder("board_view_total")
+				.tag("type", "notice")
+				.description("공지사항 조회 횟수")
+				.register(regist);
+		
+		
+		Gauge.builder("board_count_current", noticeService, service -> service.findNoticeCount())
+			 .tag("type", "notice")
+		 	 .description("현재 공지사항 수")
+		 	 .register(regist);
+	}
 
 	// 공지사항 작성
 	@PostMapping
@@ -49,8 +70,14 @@ public class NoticeController {
 	public ResponseEntity<ApiResponse<NoticeListResponse>> findAll(@RequestParam(name = "page") int page,
 																@RequestParam(name = "size") int size) {
 
-		return ResponseEntity.status(CustomHttpStatus.SELECT_SUCCESS.getCode())
-				.body(ApiResponse.success("공지사항 목록 조회에 성공했습니다.", noticeService.findAll(new PageInfo(page, size))));
+		Timer.Sample sample = Timer.start(regist);
+		try {
+			viewCounter.increment();
+			return ResponseEntity.status(CustomHttpStatus.SELECT_SUCCESS.getCode())
+					.body(ApiResponse.success("공지사항 목록 조회에 성공했습니다.", noticeService.findAll(new PageInfo(page, size))));
+		} finally {
+			sample.stop(regist.timer("board_list_duration"));
+		}
 	}
 	
 	

@@ -1,6 +1,5 @@
 package com.tri.evre.notice.model.service;
 
-import java.io.FileNotFoundException;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -9,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.tri.evre.common.model.dto.PageInfo;
-import com.tri.evre.file.model.dto.FileDto;
 import com.tri.evre.file.service.FileManagementService;
 import com.tri.evre.global.auth.model.vo.CustomUserDetails;
 import com.tri.evre.global.exception.board.BoardCreateException;
@@ -22,6 +20,8 @@ import com.tri.evre.notice.model.dto.NoticeDto;
 import com.tri.evre.notice.model.dto.NoticeListResponse;
 import com.tri.evre.notice.model.vo.Notice;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -29,12 +29,18 @@ import lombok.extern.slf4j.Slf4j;
 public class NoticeService {
 	private final FileManagementService fileService;
 	private final NoticeMapper noticeMapper;
+	
+	private Counter errorCounter;
+	private final MeterRegistry regist;
 
 	// @Qualifier interface 구현체가 2개일때 어떤걸로 주입해줄지 결정해주는 에노테이션
 	// 사용방법 RequiredArgsConstructor말고 직접 생성자 매개변수에 써서 주입해줘야됨
-	public NoticeService(@Qualifier("noticeFileService") FileManagementService fileService, NoticeMapper noticeMapper) {
+	public NoticeService(@Qualifier("noticeFileService") FileManagementService fileService, NoticeMapper noticeMapper, MeterRegistry regist) {
+		this.regist = regist;
 		this.fileService = fileService;
 		this.noticeMapper = noticeMapper;
+		
+		this.errorCounter = null;
 	}
 
 	// 공지사항 작성
@@ -48,6 +54,11 @@ public class NoticeService {
 		
 		int result = noticeMapper.save(noticeEntity);
 		if (result < 1) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "notice.save")
+					.description("공지사항 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardCreateException("게시글 등록 실패했습니다.");
 		}
 		if (files != null && !files.isEmpty()) {
@@ -60,6 +71,11 @@ public class NoticeService {
 	public NoticeListResponse findAll(PageInfo pageInfo) {
 		List<NoticeDto> notices = noticeMapper.findAll(pageInfo);
 		if (notices.isEmpty()) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "notice.findAll")
+					.description("공지사항 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardReadException("일치하는 공지사항게시글이 없습니다");
 		}
 		pageInfo.setBoardCounts(noticeMapper.findNoticesCount());
@@ -71,9 +87,19 @@ public class NoticeService {
 	}
 	
 	@Transactional(readOnly = true)
+	public int findNoticeCount() {
+		return noticeMapper.findNoticesCount();
+	}
+	
+	@Transactional(readOnly = true)
 	public NoticeListResponse findAllAdmin(PageInfo pageInfo) {
 		List<NoticeDto> notices = noticeMapper.findAllAdmin(pageInfo);
 		if (notices.isEmpty()) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "notice.findAllAdmin")
+					.description("공지사항 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardReadException("일치하는 공지사항게시글이 없습니다");
 		}
 		pageInfo.setBoardCounts(noticeMapper.findNoticesCount());
@@ -91,6 +117,11 @@ public class NoticeService {
 	public NoticeDto findByNoticeNo(Long noticeNo) {
 		NoticeDto notice = noticeMapper.findByNoticeNo(noticeNo);
 		if(notice == null) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "notice.detail")
+					.description("공지사항 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardReadException("해당번호의 공지사항 게시글이 존재하지 않습니다.");
 		}
 		plusViews(noticeNo);
@@ -102,6 +133,11 @@ public class NoticeService {
 	public NoticeDto findByNoticeNoAdmin(Long noticeNo) {
 		NoticeDto notice = noticeMapper.findByNoticeNoAdmin(noticeNo);
 		if(notice == null) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "notice.detailAdmin")
+					.description("공지사항 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardReadException("해당번호의 공지사항 게시글이 존재하지 않습니다.");
 		}
 		notice.setFiles(fileService.findAll(noticeNo));
@@ -132,6 +168,11 @@ public class NoticeService {
 												.build();
 		int result = noticeMapper.update(noticeEntity);
 		if (result < 1) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "notice.update")
+					.description("공지사항 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardUpdateException("게시글 수정 실패했습니다.");
 		}			
 		fileService.updateFile(files, notice.getDeleteOrder(), noticeEntity.getNoticeNo());
@@ -146,6 +187,11 @@ public class NoticeService {
 															.build();
 		int result = noticeMapper.delete(notice);
 		if(result < 1) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "notice.delete")
+					.description("공지사항 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardDeleteException("공지사항 삭제 실패했습니다.");
 		}
 	}
@@ -162,6 +208,11 @@ public class NoticeService {
 	private void plusViews(Long noticeNo) {
 		int result = noticeMapper.plusViews(noticeNo);
 		if(result < 1) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "notice.plusViews")
+					.description("공지사항 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardUpdateException("조회수 증가에 실패했습니다.");
 		}
 	}
@@ -170,6 +221,11 @@ public class NoticeService {
 	@Transactional
 	private void validateNoticeExists(Long noticeNo) {
 		if(noticeMapper.existsByNoticeNo(noticeNo) == null) {
+			errorCounter = Counter.builder("board_error_total")
+					.tag("type", "notice.validateNoticeExists")
+					.description("공지사항 예외 횟수")
+					.register(regist);
+			errorCounter.increment();
 			throw new BoardReadException("해당 번호의 공지사항이 존재하지 않습니다.");
 		}
 	}
